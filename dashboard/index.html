@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PolicyBrain — Live Demo</title>
+<style>
+  :root {
+    --ink: #16181D;
+    --paper: #FFFFFF;
+    --accent: #2F6F4E;
+    --accent-light: #E4F2E9;
+    --muted: #6B7280;
+    --card: #F4F6F5;
+    --border: #E5E7EB;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  header {
+    padding: 28px 40px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    font-family: Georgia, serif;
+    font-size: 28px;
+    margin: 0 0 4px;
+  }
+  header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    padding: 28px 40px 60px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 22px 24px;
+  }
+  .card h2 {
+    font-size: 15px;
+    margin: 0 0 14px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .policy {
+    font-size: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
+  }
+  .policy:last-child { border-bottom: none; }
+  .trigger-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 6px;
+  }
+  .trigger-btn:hover { opacity: 0.92; }
+  .trigger-btn:disabled { opacity: 0.5; cursor: default; }
+  .event-preview {
+    font-family: "Courier New", monospace;
+    font-size: 12.5px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 14px;
+    color: var(--muted);
+  }
+  .log-entry {
+    background: white;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+  }
+  .log-entry.pay { border-left: 4px solid var(--accent); }
+  .log-entry.hold, .log-entry.flag_for_approval { border-left: 4px solid #C08A2E; }
+  .log-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .log-action {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+  .log-conf { font-size: 12px; color: var(--muted); }
+  .log-reason { font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .log-amount { font-size: 13px; font-weight: 600; }
+  .empty-state { color: var(--muted); font-size: 13px; font-style: italic; }
+  .seed-tag { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .spinner {
+    display: inline-block; width: 12px; height: 12px;
+    border: 2px solid rgba(255,255,255,0.4); border-top-color: white;
+    border-radius: 50%; animation: spin 0.7s linear infinite; margin-right: 8px; vertical-align: -1px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .full { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PolicyBrain</h1>
+  <p>An autonomous financial decision agent for AI-native businesses — Build Programmable Money on Arc, Agentic Economy Track</p>
+</header>
+
+<div class="layout">
+  <div class="card">
+    <h2>Active Policies</h2>
+    <div id="policies"></div>
+  </div>
+
+  <div class="card">
+    <h2>Trigger a Live Event</h2>
+    <p style="font-size:13px;color:var(--muted);margin-top:0;">
+      Simulates accumulated usage-based API/service cost crossing a threshold —
+      the same nanopayments scenario PolicyBrain settles autonomously.
+    </p>
+    <div class="event-preview" id="eventPreview"></div>
+    <button class="trigger-btn" id="triggerBtn" onclick="triggerEvent()">Trigger Usage Event</button>
+  </div>
+
+  <div class="card full">
+    <h2>Decision Log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+  const policies = [
+    "Never let daily spend on AI/API tools exceed $20.",
+    "Settle usage-based costs as soon as accumulated usage crosses $2, instead of waiting for a large bill.",
+    "If a single settlement would push today's total spend over the daily cap, do not pay automatically — flag for manual approval instead.",
+  ];
+
+  document.getElementById("policies").innerHTML = policies
+    .map((p) => `<div class="policy">${p}</div>`)
+    .join("");
+
+  // Seeded historical entries — shown as prior ledger history, not live-wired,
+  // demonstrating the reasoning engine generalizes beyond the live demo event type.
+  const seedLog = [
+    { action: "pay", amount_usdc: 4.5, confidence: 95, reasoning: "Monthly hosting invoice from a trusted vendor, well under daily cap.", seeded: true, vendor: "Render.com" },
+    { action: "flag_for_approval", amount_usdc: 25, confidence: 88, reasoning: "Payment would breach the $20 daily cap, so approval is required per policy.", seeded: true, vendor: "OpenAI API" },
+    { action: "pay", amount_usdc: 2.15, confidence: 96, reasoning: "Usage crossed the $2 settlement threshold; today's spend remains under the cap.", seeded: true, vendor: "Groq" },
+  ];
+
+  const logEl = document.getElementById("log");
+
+  function renderLog() {
+    if (!seedLog.length) {
+      logEl.innerHTML = '<div class="empty-state">No decisions yet.</div>';
+      return;
+    }
+    logEl.innerHTML = seedLog
+      .map(
+        (d) => `
+      <div class="log-entry ${d.action}">
+        <div class="log-row">
+          <span class="log-action">${d.action.replace(/_/g, " ")} — ${d.vendor}</span>
+          <span class="log-conf">confidence ${d.confidence}%</span>
+        </div>
+        <div class="log-row">
+          <span class="log-amount">$${d.amount_usdc.toFixed(2)} USDC</span>
+          ${d.seeded ? '<span class="seed-tag">seeded history</span>' : '<span class="seed-tag">live decision</span>'}
+        </div>
+        <div class="log-reason">${d.reasoning}</div>
+      </div>`
+      )
+      .join("");
+  }
+  renderLog();
+
+  function randomEvent() {
+    const usage = (Math.random() * 4 + 0.5).toFixed(2);
+    const todayTotal = (Math.random() * 18 + 1).toFixed(2);
+    return {
+      type: "usage_cost_threshold_crossed",
+      vendor: "Groq",
+      accumulated_usage_usd: parseFloat(usage),
+      today_total_spend_usd: parseFloat(todayTotal),
+    };
+  }
+
+  let currentEvent = randomEvent();
+  document.getElementById("eventPreview").textContent = JSON.stringify(currentEvent, null, 2);
+
+  async function triggerEvent() {
+    const btn = document.getElementById("triggerBtn");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Reasoning...';
+
+    try {
+      const res = await fetch("/api/decide", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event: currentEvent, policies }),
+      });
+      const data = await res.json();
+
+      if (data.error) {
+        alert("Error: " + data.error + (data.detail ? "\\n" + data.detail : ""));
+      } else {
+        seedLog.unshift({ ...data.decision, seeded: false, vendor: currentEvent.vendor });
+        renderLog();
+      }
+    } catch (e) {
+      alert("Request failed: " + e.message);
+    } finally {
+      currentEvent = randomEvent();
+      document.getElementById("eventPreview").textContent = JSON.stringify(currentEvent, null, 2);
+      btn.disabled = false;
+      btn.textContent = "Trigger Usage Event";
+    }
+  }
+</script>
+
+</body>
+</html>
